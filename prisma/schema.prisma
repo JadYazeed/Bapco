@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model BbsmObservation {
+  id                 String   @id @default(cuid())
+  observationNumber  String   @unique
+  date               String
+  time               String
+  location           String
+  department         String
+  observerName       String
+  observerRole       String
+  category           String
+  type               String
+  behaviorType       String
+  description        String
+  immediateAction    String
+  status             String
+  severity           String
+  observationDate    String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  actionItems        BbsmActionItem[]
+
+  @@map("bbsm_observations")
+}
+
+model BbsmActionItem {
+  id            String   @id @default(cuid())
+  observationId String
+  title         String
+  description   String
+  assignedTo    String
+  dueDate       String
+  status        String
+  priority      String
+  createdAt     DateTime @default(now())
+  completedAt   DateTime?
+
+  observation   BbsmObservation @relation(fields: [observationId], references: [id], onDelete: Cascade)
+
+  @@index([observationId])
+  @@map("bbsm_action_items")
+}
