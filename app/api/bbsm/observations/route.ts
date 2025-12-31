@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db/prisma"
+import { z } from "zod"
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
@@ -73,31 +74,88 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const body = await req.json()
+  const body = await req.json().catch(() => null)
+
+  const normalizeType = (v: unknown) => {
+    const s = String(v ?? "").trim()
+    if (!s) return ""
+    if (s.toLowerCase() === "safe") return "Safe"
+    if (s.toLowerCase() === "at-risk" || s.toLowerCase() === "atrisk") return "At-Risk"
+    return s
+  }
+
+  const normalizeStatus = (v: unknown) => {
+    const s = String(v ?? "").trim()
+    if (!s) return ""
+    if (s.toLowerCase() === "open") return "Open"
+    if (s.toLowerCase() === "closed") return "Closed"
+    if (s.toLowerCase() === "in-progress" || s.toLowerCase() === "in progress") return "In-Progress"
+    return s
+  }
+
+  const normalizeSeverity = (v: unknown) => {
+    const s = String(v ?? "").trim()
+    if (!s) return ""
+    if (s.toLowerCase() === "critical") return "Critical"
+    if (s.toLowerCase() === "high") return "High"
+    if (s.toLowerCase() === "medium") return "Medium"
+    if (s.toLowerCase() === "low") return "Low"
+    return s
+  }
+
+  const schema = z
+    .object({
+      observationNumber: z.string().trim().min(1).optional(),
+      date: z.string().trim().min(1).optional(),
+      time: z.string().trim().min(1).optional(),
+      location: z.string().trim().min(1),
+      department: z.string().trim().optional().default(""),
+      observerName: z.string().trim().optional(),
+      observer_name: z.string().trim().optional(),
+      observerRole: z.string().trim().optional().default("Observer"),
+      category: z.string().trim().min(1),
+      type: z.preprocess(normalizeType, z.enum(["Safe", "At-Risk"])),
+      behaviorType: z.string().trim().optional(),
+      description: z.string().trim().min(1),
+      immediateAction: z.string().trim().optional(),
+      immediateActions: z.string().trim().optional(),
+      status: z.preprocess(normalizeStatus, z.enum(["Open", "In-Progress", "Closed"]).optional()),
+      severity: z.preprocess(normalizeSeverity, z.enum(["Critical", "High", "Medium", "Low"]).optional()),
+      observationDate: z.string().trim().optional(),
+      observation_date: z.string().trim().optional(),
+    })
+    .passthrough()
+
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) {
+    return Response.json({ message: "Invalid payload", issues: parsed.error.issues }, { status: 400 })
+  }
+
+  const input = parsed.data
 
   const now = new Date()
   const toDateStr = (d: Date) => d.toISOString().slice(0, 10)
   const toTimeStr = (d: Date) => d.toISOString().slice(11, 16)
 
-  const observationNumber = body.observationNumber ?? `OBS-${Date.now()}`
-  const observationDate = body.observationDate ?? (body.observation_date ? String(body.observation_date) : now.toISOString())
+  const observationNumber = input.observationNumber ?? `OBS-${Date.now()}`
+  const observationDate = input.observationDate ?? (input.observation_date ? String(input.observation_date) : now.toISOString())
 
   const created = await prisma.bbsmObservation.create({
     data: {
       observationNumber,
-      date: body.date ?? toDateStr(now),
-      time: body.time ?? toTimeStr(now),
-      location: body.location,
-      department: body.department,
-      observerName: body.observerName ?? body.observer_name ?? "",
-      observerRole: body.observerRole ?? "Observer",
-      category: body.category,
-      type: body.type,
-      behaviorType: body.behaviorType ?? (body.type === "Safe" ? "safe" : "at_risk"),
-      description: body.description,
-      immediateAction: body.immediateAction ?? body.immediateActions ?? "",
-      status: body.status ?? "Open",
-      severity: body.severity,
+      date: input.date ?? toDateStr(now),
+      time: input.time ?? toTimeStr(now),
+      location: input.location,
+      department: input.department,
+      observerName: input.observerName ?? input.observer_name ?? "",
+      observerRole: input.observerRole,
+      category: input.category,
+      type: input.type,
+      behaviorType: input.behaviorType ?? (input.type === "Safe" ? "safe" : "at_risk"),
+      description: input.description,
+      immediateAction: input.immediateAction ?? input.immediateActions ?? "",
+      status: input.status ?? "Open",
+      severity: input.severity ?? "Low",
       observationDate,
     },
   })
