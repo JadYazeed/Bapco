@@ -33,6 +33,13 @@
 - SQLite database file path: `file:./dev.db` (configured in `prisma/schema.prisma`).
 - Implemented initial endpoints under `app/api/bbsm/...`.
 
+### 2.1.1) BBSM (Option A) progress notes
+
+- BBSM Observations UI is connected to SQLite/Prisma APIs (no Supabase dependency for observations list/create/edit/delete).
+- Observation View/Edit are implemented as dedicated pages (not dialogs):
+  - `/bbsm/observations/[id]`
+  - `/bbsm/observations/[id]/edit`
+
 ## 2.2) BBSM client requirements (from `doc/requirements/bbsm.csv`)
 
 ### Must-have (FRS-BBSM)
@@ -79,10 +86,16 @@
   - `bbsm_observations`
   - `bbsm_action_items` (FK to observation)
 - Endpoints
-  - `GET/POST /api/bbsm/observations`
+  - `GET /api/bbsm/observations` (supports pagination via `page` + `pageSize`, returns `{ data, totalCount }`)
+  - `POST /api/bbsm/observations`
+  - `GET/PUT/DELETE /api/bbsm/observations/[id]`
   - `GET/POST /api/bbsm/action-items`
+  - `GET/PUT/DELETE /api/bbsm/action-items/[id]`
 - UI integration
   - Replace imports from `lib/mock-data/observations` with API calls.
+  - View/Edit use pages:
+    - `/bbsm/observations/[id]`
+    - `/bbsm/observations/[id]/edit`
 
 ### Stage 2 — EPTW (Permits core)
 - Start with the minimal set to support list/detail
@@ -190,8 +203,8 @@
 - [x] Define Prisma models for `Observation` + `ActionItem` (BbsmObservation, BbsmActionItem)
 - [x] Create `/api/bbsm/observations` routes
 - [x] Create `/api/bbsm/action-items` routes
-- [ ] Replace BBSM UI data reads from mock-data -> API
-- [ ] Add filtering/pagination for observations and action items
+- [x] Replace BBSM Observations UI data reads/writes -> API (Option A)
+- [~] Add filtering/pagination for observations and action items (observations list pagination implemented; server-side filtering + action item pagination pending)
 - [ ] Add validation (Zod) in BBSM routes
 - [ ] Add RBAC model + enforcement for roles (IT admin/business admin/observer/facilitator/data entry)
 - [ ] Add observation templates/forms per location + configurable fields/variables
