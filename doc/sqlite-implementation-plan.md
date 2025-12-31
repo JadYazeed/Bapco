@@ -20,12 +20,18 @@
 ## 2) Proposed DB approach
 
 - **Database**: SQLite (file-based) for local/dev.
-- **ORM**: Prisma (recommended for Next.js + SQLite with migrations, type-safe client).
+- **ORM**: Prisma (SQLite + migrations).
 - **App architecture**
   - Create a DB layer (Prisma client) in `lib/db`.
   - Create **server-side data access functions** per module.
   - Expose data to the UI via **Next.js Route Handlers** (`app/api/...`) or via Server Components.
   - Keep UI components mostly unchanged initially by matching the mock-data shape.
+
+## 2.1) Implementation notes (decisions made)
+
+- Prisma **v6** is used to avoid native driver adapter requirements that caused install/build issues on this machine.
+- SQLite database file path: `file:./dev.db` (configured in `prisma/schema.prisma`).
+- Implemented initial endpoints under `app/api/bbsm/...`.
 
 ## 3) Staged delivery plan (by module)
 
@@ -140,18 +146,20 @@
 ## 5) TODO checklist (keep this updated during implementation)
 
 ### Stage 0 — Foundation
-- [ ] Choose ORM (Prisma) and confirm approach
-- [ ] Add `DATABASE_URL` and SQLite file path convention
-- [ ] Add Prisma + init schema
-- [ ] Add `lib/db` Prisma client
-- [ ] Add first migration
-- [ ] Add seed script for Stage 1 data
+- [x] Choose ORM (Prisma) and confirm approach
+- [x] Add SQLite file path convention (`file:./dev.db`)
+- [x] Add Prisma + init schema (`prisma/schema.prisma`)
+- [x] Add `lib/db` Prisma client (`lib/db/prisma.ts`)
+- [x] Add first migration (`npm run db:migrate`)
+- [x] Add seed script for Stage 1 data (`prisma/seed.js`)
 
 ### Stage 1 — BBSM
-- [ ] Define Prisma models for `Observation` + `ActionItem`
-- [ ] Create `/api/bbsm/observations` routes
-- [ ] Create `/api/bbsm/action-items` routes
+- [x] Define Prisma models for `Observation` + `ActionItem` (BbsmObservation, BbsmActionItem)
+- [x] Create `/api/bbsm/observations` routes
+- [x] Create `/api/bbsm/action-items` routes
 - [ ] Replace BBSM UI data reads from mock-data -> API
+- [ ] Add filtering/pagination for observations and action items
+- [ ] Add validation (Zod) in BBSM routes
 
 ### Stage 2 — EPTW
 - [ ] Define Prisma models for permits + isolations
