@@ -31,7 +31,6 @@ import {
   Plus,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { createClient } from "@/lib/supabase/client"
 
 interface ObservationFormProps {
   onClose?: () => void
@@ -42,22 +41,30 @@ interface ObservationFormProps {
 
 export function ObservationForm({ onClose, editMode = false, observationData, onSubmit }: ObservationFormProps) {
   const [formData, setFormData] = useState({
-    observationType: observationData?.observation_type || "",
+    observationType: observationData?.observationType || observationData?.observation_type || "",
     category: observationData?.category || "",
     location: observationData?.location || "",
     department: observationData?.department || "",
-    observedPerson: observationData?.observed_person || "",
-    observerName: observationData?.observer_name || "",
-    observationDate: observationData?.observation_date ? new Date(observationData.observation_date) : new Date(),
+    observedPerson: observationData?.observedPerson || observationData?.observed_person || "",
+    observerName: observationData?.observerName || observationData?.observer_name || "",
+    observationDate: observationData?.observationDate
+      ? new Date(observationData.observationDate)
+      : observationData?.observation_date
+        ? new Date(observationData.observation_date)
+        : new Date(),
     description: observationData?.description || "",
-    immediateActions: observationData?.immediate_actions || "",
-    recommendedActions: observationData?.recommended_actions || "",
+    immediateActions: observationData?.immediateAction || observationData?.immediate_actions || "",
+    recommendedActions: observationData?.recommendedActions || observationData?.recommended_actions || "",
     priority: observationData?.priority || "medium",
     attachments: [] as File[],
     witnesses: observationData?.witnesses || ([] as string[]),
-    followUpRequired: observationData?.follow_up_required || false,
-    assignedTo: observationData?.assigned_to || "",
-    dueDate: observationData?.due_date ? new Date(observationData.due_date) : (null as Date | null),
+    followUpRequired: observationData?.followUpRequired || observationData?.follow_up_required || false,
+    assignedTo: observationData?.assignedTo || observationData?.assigned_to || "",
+    dueDate: observationData?.dueDate
+      ? new Date(observationData.dueDate)
+      : observationData?.due_date
+        ? new Date(observationData.due_date)
+        : (null as Date | null),
   })
 
   const [currentTab, setCurrentTab] = useState("basic")
@@ -67,7 +74,6 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
 
   const handleSubmit = async (isDraft = false) => {
     setIsSubmitting(true)
-    const supabase = createClient()
 
     try {
       const mapObservationType = (type: string): "Safe" | "At-Risk" => {
@@ -76,75 +82,66 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
         return "At-Risk"
       }
 
-      const observationRecord = {
-        type: mapObservationType(formData.observationType), // Now properly maps to 'Safe' or 'At-Risk'
+      const severity =
+        formData.priority === "critical"
+          ? "Critical"
+          : formData.priority === "high"
+            ? "High"
+            : formData.priority === "medium"
+              ? "Medium"
+              : "Low"
+
+      const payload = {
+        type: mapObservationType(formData.observationType),
         category: formData.category,
         location: formData.location,
-        department_id: null, // TODO: Map department name to UUID
+        department: formData.department,
+        observerName: formData.observerName,
         description: formData.description,
-        immediate_action: formData.immediateActions,
+        immediateActions: formData.immediateActions,
+        severity,
         status: isDraft ? "Open" : "Open",
-        severity:
-          formData.priority === "critical"
-            ? "Critical"
-            : formData.priority === "high"
-              ? "High"
-              : formData.priority === "medium"
-                ? "Medium"
-                : "Low",
-        region: "North America",
-        country: "USA",
-        site: formData.location,
-        observation_date: formData.observationDate.toISOString(),
+        observationDate: formData.observationDate.toISOString(),
       }
 
-      let result
-      if (editMode && observationData?.id) {
-        result = await supabase
-          .from("bbsm_observations")
-          .update(observationRecord)
-          .eq("id", observationData.id)
-          .select()
-      } else {
-        result = await supabase.from("bbsm_observations").insert([observationRecord]).select()
-      }
+      const url = editMode && observationData?.id ? `/api/bbsm/observations/${observationData.id}` : "/api/bbsm/observations"
+      const method = editMode && observationData?.id ? "PUT" : "POST"
 
-      if (result.error) {
-        console.error("[v0] Error saving observation:", result.error)
-        alert(`Failed to save observation: ${result.error.message}`)
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+
+      if (!res.ok) {
+        console.error("[v0] Error saving observation:", await res.text())
+        alert("Failed to save observation. Please try again.")
         return
       }
 
-      console.log("[v0] Observation saved successfully:", result.data)
+      const saved = await res.json()
 
-      if (formData.followUpRequired && result.data && result.data[0]) {
-        const actionItem = {
-          observation_id: result.data[0].id,
-          title: `Follow-up: ${formData.category}`,
-          description: formData.recommendedActions,
-          due_date: formData.dueDate?.toISOString().split("T")[0] || null,
-          priority:
-            formData.priority === "critical"
-              ? "Critical"
-              : formData.priority === "high"
-                ? "High"
-                : formData.priority === "medium"
-                  ? "Medium"
-                  : "Low",
-          status: "Open",
-        }
+      if (formData.followUpRequired && saved?.id) {
+        const actionRes = await fetch("/api/bbsm/action-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            observationId: saved.id,
+            title: `Follow-up: ${formData.category}`,
+            description: formData.recommendedActions,
+            assignedTo: formData.assignedTo,
+            dueDate: formData.dueDate ? formData.dueDate.toISOString().slice(0, 10) : "",
+            status: "Open",
+            priority: severity,
+          }),
+        })
 
-        const actionResult = await supabase.from("bbsm_action_items").insert([actionItem]).select()
-
-        if (actionResult.error) {
-          console.error("[v0] Error creating action item:", actionResult.error)
-          // Don't fail the whole operation if action item creation fails
+        if (!actionRes.ok) {
+          console.error("[v0] Error creating action item:", await actionRes.text())
         }
       }
 
-      if (onSubmit) {
-        onSubmit(result.data[0])
-      }
+      if (onSubmit) onSubmit(saved)
 
       if (onClose) onClose()
     } catch (error) {
@@ -224,7 +221,7 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
   const removeWitness = (index: number) => {
     setFormData((prev) => ({
       ...prev,
-      witnesses: prev.witnesses.filter((_, i) => i !== index),
+      witnesses: prev.witnesses.filter((_w: string, i: number) => i !== index),
     }))
   }
 
@@ -484,7 +481,7 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
                 </div>
                 {formData.witnesses.length > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    {formData.witnesses.map((witness, index) => (
+                    {formData.witnesses.map((witness: string, index: number) => (
                       <Badge key={index} variant="secondary" className="gap-1">
                         <Users className="w-3 h-3" />
                         {witness}

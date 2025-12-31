@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { useRouter } from "next/navigation"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,27 +35,27 @@ import {
   Calendar,
 } from "lucide-react"
 import { ObservationForm } from "./observation-form"
-import { createClient } from "@/lib/supabase/client"
 
 interface ObservationListProps {
   observations?: any[]
   setObservations?: (observations: any[]) => void
   onUpdateObservation?: (observation: any) => void
+  reloadKey?: number
 }
 
 export function ObservationList({
   observations: propObservations,
   setObservations: propSetObservations,
   onUpdateObservation,
+  reloadKey,
 }: ObservationListProps = {}) {
+  const router = useRouter()
   const [observations, setObservations] = useState<any[]>([])
   const [searchTerm, setSearchTerm] = useState("")
   const [filterType, setFilterType] = useState("all")
   const [filterStatus, setFilterStatus] = useState("all")
   const [filterPriority, setFilterPriority] = useState("all")
   const [selectedObservation, setSelectedObservation] = useState<any>(null)
-  const [showViewDialog, setShowViewDialog] = useState(false)
-  const [showEditDialog, setShowEditDialog] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -66,35 +66,21 @@ export function ObservationList({
 
   useEffect(() => {
     loadObservations()
-  }, [currentPage])
+  }, [currentPage, reloadKey])
 
   const loadObservations = async () => {
     setIsLoading(true)
-    const supabase = createClient()
 
     try {
-      const from = (currentPage - 1) * itemsPerPage
-      const to = from + itemsPerPage - 1
-
-      // Get total count for pagination
-      const { count } = await supabase.from("bbsm_observations").select("*", { count: "exact", head: true })
-
-      // Fetch only the fields we need for the list view with pagination
-      const { data, error } = await supabase
-        .from("bbsm_observations")
-        .select(
-          "id, type, category, location, observer_id, observation_date, severity, status, description, created_at",
-        )
-        .order("created_at", { ascending: false })
-        .range(from, to)
-
-      if (error) {
-        console.error("[v0] Error loading observations:", error)
+      const res = await fetch(`/api/bbsm/observations?page=${currentPage}&pageSize=${itemsPerPage}`)
+      if (!res.ok) {
+        console.error("[v0] Error loading observations:", await res.text())
         return
       }
 
-      setTotalCount(count || 0)
-      setObservations(data || [])
+      const json = await res.json()
+      setTotalCount(json.totalCount || 0)
+      setObservations(json.data || [])
     } catch (error) {
       console.error("[v0] Error in loadObservations:", error)
     } finally {
@@ -157,6 +143,7 @@ export function ObservationList({
   const filteredObservations = observations.filter((obs) => {
     const matchesSearch =
       obs.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      obs.observationNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       obs.id?.toString().includes(searchTerm.toLowerCase())
 
     const matchesType = filterType === "all" || obs.type?.toLowerCase() === filterType.toLowerCase()
@@ -167,13 +154,11 @@ export function ObservationList({
   })
 
   const handleViewDetails = (observation: any) => {
-    setSelectedObservation(observation)
-    setShowViewDialog(true)
+    router.push(`/bbsm/observations/${observation.id}`)
   }
 
   const handleEdit = (observation: any) => {
-    setSelectedObservation(observation)
-    setShowEditDialog(true)
+    router.push(`/bbsm/observations/${observation.id}/edit`)
   }
 
   const handleDelete = (observation: any) => {
@@ -187,13 +172,10 @@ export function ObservationList({
     console.log("[v0] Starting delete for observation:", selectedObservation.id)
     setIsDeleting(true)
 
-    const supabase = createClient()
-
     try {
-      const { error } = await supabase.from("bbsm_observations").delete().eq("id", selectedObservation.id)
-
-      if (error) {
-        console.error("[v0] Error deleting observation:", error)
+      const res = await fetch(`/api/bbsm/observations/${selectedObservation.id}`, { method: "DELETE" })
+      if (!res.ok) {
+        console.error("[v0] Error deleting observation:", await res.text())
         alert("Failed to delete observation. Please try again.")
         return
       }
@@ -219,7 +201,6 @@ export function ObservationList({
     console.log("[v0] Observation submitted, reloading list")
     await loadObservations()
     setShowNewDialog(false)
-    setShowEditDialog(false)
   }
 
   const totalPages = Math.ceil(totalCount / itemsPerPage)
@@ -369,7 +350,7 @@ export function ObservationList({
                 <TableBody>
                   {filteredObservations.map((observation) => (
                     <TableRow key={observation.id}>
-                      <TableCell className="font-medium">OBS-{observation.id}</TableCell>
+                      <TableCell className="font-medium">{observation.observationNumber ?? `OBS-${observation.id}`}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {getTypeIcon(observation.type)}
@@ -390,11 +371,14 @@ export function ObservationList({
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm">
                           <Calendar className="w-3 h-3 text-muted-foreground" />
-                          {new Date(observation.observation_date).toLocaleDateString("en-US", {
+                          {new Date(observation.observationDate ?? observation.observation_date).toLocaleDateString(
+                            "en-US",
+                            {
                             month: "short",
                             day: "2-digit",
                             year: "numeric",
-                          })}
+                            },
+                          )}
                         </div>
                       </TableCell>
                       <TableCell>
@@ -485,123 +469,7 @@ export function ObservationList({
         </CardContent>
       </Card>
 
-      <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <ObservationForm onClose={() => setShowNewDialog(false)} onSubmit={handleObservationSubmit} />
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Eye className="w-5 h-5" />
-              Observation Details - OBS-{selectedObservation?.id}
-            </DialogTitle>
-            <DialogDescription>Complete details of the safety observation</DialogDescription>
-          </DialogHeader>
-          {selectedObservation && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Type</h4>
-                  <div className="flex items-center gap-2 mt-1">
-                    {getTypeIcon(selectedObservation.type)}
-                    <span className={selectedObservation.type === "At-Risk" ? "text-destructive" : "text-chart-1"}>
-                      {selectedObservation.type}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Category</h4>
-                  <Badge variant="outline" className="mt-1">
-                    {selectedObservation.category}
-                  </Badge>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Location</h4>
-                  <div className="flex items-center gap-1 mt-1">
-                    <MapPin className="w-3 h-3 text-muted-foreground" />
-                    {selectedObservation.location}
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Department</h4>
-                  <p className="mt-1">{selectedObservation.department}</p>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Observer</h4>
-                  <div className="flex items-center gap-1 mt-1">
-                    <User className="w-3 h-3 text-muted-foreground" />
-                    {selectedObservation.observer_name}
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Observed Person</h4>
-                  <p className="mt-1">{selectedObservation.observed_person || "N/A"}</p>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Date</h4>
-                  <div className="flex items-center gap-1 mt-1">
-                    <Calendar className="w-3 h-3 text-muted-foreground" />
-                    {new Date(selectedObservation.observation_date).toLocaleDateString("en-US", {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-medium text-sm text-muted-foreground">Priority</h4>
-                  <Badge variant={getPriorityColor(selectedObservation.severity)} className="mt-1">
-                    {selectedObservation.severity?.toUpperCase()}
-                  </Badge>
-                </div>
-              </div>
-              <div>
-                <h4 className="font-medium text-sm text-muted-foreground">Description</h4>
-                <p className="mt-1 text-sm">{selectedObservation.description}</p>
-              </div>
-              {selectedObservation.assigned_to && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <h4 className="font-medium text-sm text-muted-foreground">Assigned To</h4>
-                    <p className="mt-1">{selectedObservation.assigned_to}</p>
-                  </div>
-                  {selectedObservation.due_date && (
-                    <div>
-                      <h4 className="font-medium text-sm text-muted-foreground">Due Date</h4>
-                      <p className="mt-1">
-                        {new Date(selectedObservation.due_date).toLocaleDateString("en-US", {
-                          weekday: "long",
-                          year: "numeric",
-                          month: "long",
-                          day: "numeric",
-                        })}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-          <ObservationForm
-            editMode={true}
-            observationData={selectedObservation}
-            onClose={() => {
-              setShowEditDialog(false)
-              setSelectedObservation(null)
-            }}
-            onSubmit={handleObservationSubmit}
-          />
-        </DialogContent>
-      </Dialog>
+      {showNewDialog && <ObservationForm onClose={() => setShowNewDialog(false)} onSubmit={handleObservationSubmit} />}
 
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>

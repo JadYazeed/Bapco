@@ -33,6 +33,39 @@
 - SQLite database file path: `file:./dev.db` (configured in `prisma/schema.prisma`).
 - Implemented initial endpoints under `app/api/bbsm/...`.
 
+## 2.2) BBSM client requirements (from `doc/requirements/bbsm.csv`)
+
+### Must-have (FRS-BBSM)
+
+- **Role-based access**: multiple access levels (IT admin, business admin, observer, facilitator, data entry technician). (FRS-BBSM-002)
+- **Search + filtering** for observations by employee, location, risk, and submission fields. (FRS-BBSM-005)
+- **Import/Export** via Excel/CSV. (FRS-BBSM-006)
+- **Reporting** export to PDF/Word/Excel and printable tabular format. (FRS-BBSM-007, FRS-BBSM-008)
+- **Spelling support** for text entry. (FRS-BBSM-009)
+- **Alerts/notifications** targeted to specific parties (email/SMS) including escalation on risk and action assignments. (FRS-BBSM-010, FRS-BBSM-038, FRS-BBSM-039, FRS-BBSM-032)
+- **Track lifecycle/closure** of observations and action items. (FRS-BBSM-013, FRS-BBSM-042)
+- **Safe + At-Risk behaviors** (behavior, condition, procedure), for plant + office. (FRS-BBSM-014)
+- **Configurable templates/forms** per functional location and configurable fields/variables (dropdowns). (FRS-BBSM-015, FRS-BBSM-026, FRS-BBSM-027)
+- **Categorization** on predefined categories. (FRS-BBSM-016)
+- **Geo location** capture for each observation. (FRS-BBSM-019, FRS-BBSM-047)
+- **Configurable dashboards** with charts/figures + filtering. (FRS-BBSM-020, FRS-BBSM-034, FRS-BBSM-035)
+- **Attachments** (photos, videos, Word/Excel/PDF, etc.). (FRS-BBSM-023, FRS-BBSM-045)
+- **Tooltips/hints** for field requirements. (FRS-BBSM-025)
+
+### Optional / desirable
+
+- **Sentiment analysis** of comments (positive/negative/neutral) for coaching opportunities. (FRS-BBSM-031)
+- **Multi-action item option** (raise CAPA/SWA/Email/Issue Tracking from one form). (FRS-BBSM-041)
+- **Incidents/Near Miss** capability inside BBS module (with exposure, action items, notes). (FRS-BBSM-043)
+
+### Integration requirements (future)
+
+- HRMS org hierarchy mapping (department). (FRS-BBSM-021)
+- CAPA / MOC / PTW integration. (FRS-BBSM-048, FRS-BBSM-049, FRS-BBSM-050)
+- SSO integration. (FRS-BBSM-051)
+- Rincon data migration + integration. (FRS-BBSM-004, FRS-BBSM-052)
+- XHQ integration. (FRS-BBSM-053)
+
 ## 3) Staged delivery plan (by module)
 
 ### Stage 0 — Foundation (baseline)
@@ -160,6 +193,14 @@
 - [ ] Replace BBSM UI data reads from mock-data -> API
 - [ ] Add filtering/pagination for observations and action items
 - [ ] Add validation (Zod) in BBSM routes
+- [ ] Add RBAC model + enforcement for roles (IT admin/business admin/observer/facilitator/data entry)
+- [ ] Add observation templates/forms per location + configurable fields/variables
+- [ ] Add attachments model + upload handling for observations
+- [ ] Add geo-location fields (lat/long) + capture in submission
+- [ ] Add notifications system (email first; SMS later)
+- [ ] Add reporting export (PDF first) + printable tabular reports
+- [ ] Add import/export (CSV first)
+- [ ] Add spell-check support approach (browser-based + optional server-side)
 
 ### Stage 2 — EPTW
 - [ ] Define Prisma models for permits + isolations

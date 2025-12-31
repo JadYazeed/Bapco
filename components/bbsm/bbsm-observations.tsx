@@ -8,21 +8,15 @@ import { ObservationList } from "./observation-list"
 
 export function BBSMObservations() {
   const [currentView, setCurrentView] = useState<"list" | "form">("list")
-  const [observations, setObservations] = useState<any[]>([])
+  const [reloadKey, setReloadKey] = useState(0)
 
   const handleNewObservation = (newObservationData: any) => {
-    const newObservation = {
-      id: `OBS-${Date.now()}`,
-      ...newObservationData,
-      date: new Date(),
-      status: newObservationData.isDraft ? "draft" : "open",
-    }
-    setObservations((prev) => [newObservation, ...prev])
     setCurrentView("list")
+    setReloadKey((k) => k + 1)
   }
 
   const handleUpdateObservation = (updatedObservation: any) => {
-    setObservations((prev) => prev.map((obs) => (obs.id === updatedObservation.id ? updatedObservation : obs)))
+    setReloadKey((k) => k + 1)
   }
 
   if (currentView === "form") {
@@ -49,8 +43,7 @@ export function BBSMObservations() {
 
       {/* Observations List */}
       <ObservationList
-        observations={observations}
-        setObservations={setObservations}
+        reloadKey={reloadKey}
         onUpdateObservation={handleUpdateObservation}
       />
     </div>
