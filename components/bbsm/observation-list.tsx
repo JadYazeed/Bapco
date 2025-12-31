@@ -65,14 +65,28 @@ export function ObservationList({
   const itemsPerPage = 50
 
   useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, filterType, filterStatus, filterPriority])
+
+  useEffect(() => {
     loadObservations()
-  }, [currentPage, reloadKey])
+  }, [currentPage, reloadKey, searchTerm, filterType, filterStatus, filterPriority])
 
   const loadObservations = async () => {
     setIsLoading(true)
 
     try {
-      const res = await fetch(`/api/bbsm/observations?page=${currentPage}&pageSize=${itemsPerPage}`)
+      const params = new URLSearchParams({
+        page: String(currentPage),
+        pageSize: String(itemsPerPage),
+      })
+
+      if (searchTerm.trim()) params.set("q", searchTerm.trim())
+      if (filterType !== "all") params.set("type", filterType)
+      if (filterStatus !== "all") params.set("status", filterStatus)
+      if (filterPriority !== "all") params.set("severity", filterPriority)
+
+      const res = await fetch(`/api/bbsm/observations?${params.toString()}`)
       if (!res.ok) {
         console.error("[v0] Error loading observations:", await res.text())
         return
@@ -139,19 +153,6 @@ export function ObservationList({
         return "outline"
     }
   }
-
-  const filteredObservations = observations.filter((obs) => {
-    const matchesSearch =
-      obs.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      obs.observationNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      obs.id?.toString().includes(searchTerm.toLowerCase())
-
-    const matchesType = filterType === "all" || obs.type?.toLowerCase() === filterType.toLowerCase()
-    const matchesStatus = filterStatus === "all" || obs.status === filterStatus
-    const matchesPriority = filterPriority === "all" || obs.severity === filterPriority
-
-    return matchesSearch && matchesType && matchesStatus && matchesPriority
-  })
 
   const handleViewDetails = (observation: any) => {
     router.push(`/bbsm/observations/${observation.id}`)
@@ -330,7 +331,7 @@ export function ObservationList({
         <CardContent>
           {isLoading ? (
             <div className="text-center py-8 text-muted-foreground">Loading observations...</div>
-          ) : filteredObservations.length === 0 ? (
+          ) : observations.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">No observations found</div>
           ) : (
             <>
@@ -348,7 +349,7 @@ export function ObservationList({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredObservations.map((observation) => (
+                  {observations.map((observation) => (
                     <TableRow key={observation.id}>
                       <TableCell className="font-medium">{observation.observationNumber ?? `OBS-${observation.id}`}</TableCell>
                       <TableCell>
