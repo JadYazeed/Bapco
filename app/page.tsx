@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { Sidebar } from "@/components/sidebar"
 import { BBSMDashboard } from "@/components/bbsm/bbsm-dashboard"
 import { BBSMObservations } from "@/components/bbsm/bbsm-observations"
@@ -30,9 +31,15 @@ import Link from "next/link"
 import { mockObservations, mockActionItems } from "@/lib/mock-data/observations"
 
 export default function HomePage() {
+  const searchParams = useSearchParams()
   const [activeModule, setActiveModule] = useState("dashboard")
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
+
+  useEffect(() => {
+    const moduleParam = searchParams.get("module")
+    if (moduleParam) setActiveModule(moduleParam)
+  }, [searchParams])
 
   useEffect(() => {
     const checkMobile = () => {

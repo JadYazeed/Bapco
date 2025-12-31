@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,34 +8,62 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArrowLeft, Search } from "lucide-react"
 import Link from "next/link"
-import { mockActionItems } from "@/lib/mock-data/observations"
 
 export default function ActionsPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [priorityFilter, setPriorityFilter] = useState("all")
 
-  const filteredActions = mockActionItems.filter((action) => {
-    const matchesSearch =
-      action.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      action.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      action.assigned_to.toLowerCase().includes(searchTerm.toLowerCase())
-
-    const matchesStatus = statusFilter === "all" || action.status === statusFilter
-    const matchesPriority = priorityFilter === "all" || action.priority === priorityFilter
-
-    return matchesSearch && matchesStatus && matchesPriority
+  const [isLoading, setIsLoading] = useState(true)
+  const [actions, setActions] = useState<any[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [stats, setStats] = useState({
+    total: 0,
+    open: 0,
+    closed: 0,
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
   })
 
-  const stats = {
-    total: mockActionItems.length,
-    open: mockActionItems.filter((a) => a.status === "Open").length,
-    closed: mockActionItems.filter((a) => a.status === "Closed").length,
-    critical: mockActionItems.filter((a) => a.priority === "Critical").length,
-    high: mockActionItems.filter((a) => a.priority === "High").length,
-    medium: mockActionItems.filter((a) => a.priority === "Medium").length,
-    low: mockActionItems.filter((a) => a.priority === "Low").length,
-  }
+  useEffect(() => {
+    const load = async () => {
+      setIsLoading(true)
+      try {
+        const params = new URLSearchParams({
+          page: "1",
+          pageSize: "200",
+        })
+
+        if (searchTerm.trim()) params.set("q", searchTerm.trim())
+        if (statusFilter !== "all") params.set("status", statusFilter)
+        if (priorityFilter !== "all") params.set("priority", priorityFilter)
+
+        const res = await fetch(`/api/bbsm/action-items?${params.toString()}`)
+        if (!res.ok) {
+          console.error("[v0] Error loading action items:", await res.text())
+          setActions([])
+          setTotalCount(0)
+          setStats({ total: 0, open: 0, closed: 0, critical: 0, high: 0, medium: 0, low: 0 })
+          return
+        }
+
+        const json = await res.json()
+        setActions(json.data || [])
+        setTotalCount(json.totalCount || 0)
+        setStats(
+          json.stats || { total: 0, open: 0, closed: 0, critical: 0, high: 0, medium: 0, low: 0 },
+        )
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    load()
+  }, [searchTerm, statusFilter, priorityFilter])
+
+  const filteredActions = actions
 
   const getDaysOverdue = (dueDate: string) => {
     const now = new Date()
@@ -45,7 +73,13 @@ export default function ActionsPage() {
     return diffDays > 0 ? diffDays : 0
   }
 
-  const overdue = mockActionItems.filter((a) => a.status === "Open" && getDaysOverdue(a.due_date) > 0).length
+  const overdue = useMemo(
+    () =>
+      filteredActions.filter(
+        (a) => (a.status ?? "") === "Open" && getDaysOverdue(a.dueDate ?? a.due_date) > 0,
+      ).length,
+    [filteredActions],
+  )
 
   return (
     <div className="min-h-screen bg-background p-6">
@@ -142,8 +176,8 @@ export default function ActionsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="Open">Open</SelectItem>
-                    <SelectItem value="Closed">Closed</SelectItem>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
                   </SelectContent>
                 </Select>
                 <Select value={priorityFilter} onValueChange={setPriorityFilter}>
@@ -152,10 +186,10 @@ export default function ActionsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Priority</SelectItem>
-                    <SelectItem value="Critical">Critical</SelectItem>
-                    <SelectItem value="High">High</SelectItem>
-                    <SelectItem value="Medium">Medium</SelectItem>
-                    <SelectItem value="Low">Low</SelectItem>
+                    <SelectItem value="critical">Critical</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="low">Low</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -178,7 +212,13 @@ export default function ActionsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredActions.length > 0 ? (
+                    {isLoading ? (
+                      <tr>
+                        <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                          Loading action items...
+                        </td>
+                      </tr>
+                    ) : filteredActions.length > 0 ? (
                       filteredActions.map((action) => (
                         <tr key={action.id} className="border-b hover:bg-muted/30">
                           <td className="p-3 font-mono text-xs">{action.id}</td>
@@ -186,8 +226,10 @@ export default function ActionsPage() {
                           <td className="p-3 max-w-xs">
                             <div className="line-clamp-2">{action.description}</div>
                           </td>
-                          <td className="p-3">{action.assigned_to}</td>
-                          <td className="p-3">{new Date(action.due_date).toLocaleDateString()}</td>
+                          <td className="p-3">{action.assignedTo ?? action.assigned_to}</td>
+                          <td className="p-3">
+                            {new Date(action.dueDate ?? action.due_date).toLocaleDateString()}
+                          </td>
                           <td className="p-3">
                             <Badge
                               variant={
@@ -217,9 +259,9 @@ export default function ActionsPage() {
                             </Badge>
                           </td>
                           <td className="p-3">
-                            {action.status === "Open" && getDaysOverdue(action.due_date) > 0 ? (
+                            {action.status === "Open" && getDaysOverdue(action.dueDate ?? action.due_date) > 0 ? (
                               <span className="text-destructive font-medium">
-                                {getDaysOverdue(action.due_date)} days
+                                {getDaysOverdue(action.dueDate ?? action.due_date)} days
                               </span>
                             ) : action.status === "Closed" ? (
                               <span className="text-success">Completed</span>
