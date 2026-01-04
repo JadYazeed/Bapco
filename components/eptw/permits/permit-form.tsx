@@ -68,30 +68,30 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
     if (permitId) fetchAttachments(permitId)
   }, [permitId])
 
-  const createPermit = async (action: "save" | "submit") => {
+  const createPermit = async (action: "save" | "submit"): Promise<string | null> => {
     if (!formData.permitType?.trim()) {
       toast({ variant: "destructive", title: "Missing field", description: "Permit Type is required" })
-      return
+      return null
     }
     if (!formData.jobPurpose?.trim()) {
       toast({ variant: "destructive", title: "Missing field", description: "Job Purpose is required" })
-      return
+      return null
     }
     if (!formData.workTitle?.trim()) {
       toast({ variant: "destructive", title: "Missing field", description: "Work Title is required" })
-      return
+      return null
     }
     if (!formData.location?.trim()) {
       toast({ variant: "destructive", title: "Missing field", description: "Location is required" })
-      return
+      return null
     }
     if (!startDate) {
       toast({ variant: "destructive", title: "Missing field", description: "Planned Start Date is required" })
-      return
+      return null
     }
     if (!endDate) {
       toast({ variant: "destructive", title: "Missing field", description: "Planned End Date is required" })
-      return
+      return null
     }
 
     setIsSubmitting(true)
@@ -136,21 +136,25 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
           // ignore
         }
         toast({ variant: "destructive", title: "Save failed", description: msg })
-        return
+        return null
       }
 
       const created = await res.json().catch(() => null)
       if (created?.id) {
         setPermitId(created.id)
+        await fetchAttachments(created.id)
       }
 
       toast({
         title: action === "submit" ? "Submitted" : "Draft saved",
         description: action === "submit" ? "Permit submitted for review" : "Permit draft created. Upload documents before submitting.",
       })
+
+      return created?.id ?? null
     } catch (err) {
       console.error("[v0] Error saving permit:", err)
       toast({ variant: "destructive", title: "Save failed", description: "Failed to save permit. Please try again." })
+      return null
     } finally {
       setIsSubmitting(false)
     }
@@ -201,10 +205,8 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
   }
 
   const handleUpload = async (docType: string, file: File) => {
-    if (!permitId) {
-      toast({ variant: "destructive", title: "Save draft first", description: "Save the permit draft before uploading documents." })
-      return
-    }
+    const id = permitId ?? (await createPermit("save"))
+    if (!id) return
 
     setIsUploading(true)
     try {
@@ -212,7 +214,7 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
       fd.set("docType", docType)
       fd.set("file", file)
 
-      const res = await fetch(`/api/eptw/permits/${encodeURIComponent(permitId)}/attachments`, {
+      const res = await fetch(`/api/eptw/permits/${encodeURIComponent(id)}/attachments`, {
         method: "POST",
         body: fd,
       })
@@ -225,7 +227,7 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
       }
 
       toast({ title: "Uploaded", description: `${docType} uploaded` })
-      await fetchAttachments(permitId)
+      await fetchAttachments(id)
     } catch (err) {
       console.error("[v0] Upload error:", err)
       toast({ variant: "destructive", title: "Upload failed", description: "Failed to upload attachment" })
@@ -526,9 +528,7 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
                 {formData.permitType ? (
                   <div className="space-y-3">
                     {!permitId && (
-                      <div className="text-xs">
-                        Save as draft to enable document uploads.
-                      </div>
+                      <div className="text-xs">Uploading a file will automatically create a draft permit.</div>
                     )}
 
                     {missingDocs.length > 0 && permitId && (
@@ -550,7 +550,7 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
                               <div className="flex items-center gap-2">
                                 <Input
                                   type="file"
-                                  disabled={!permitId || isUploading}
+                                  disabled={isUploading}
                                   className="max-w-[220px]"
                                   onChange={(e) => {
                                     const f = e.target.files?.[0]
