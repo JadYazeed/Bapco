@@ -13,7 +13,12 @@ import { CalendarIcon, Save, Send } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 
-export function PermitForm() {
+type PermitFormProps = {
+  onCancel?: () => void
+  onDone?: () => void
+}
+
+export function PermitForm({ onCancel, onDone }: PermitFormProps) {
   const [formData, setFormData] = useState({
     permitType: "",
     workOrderNumber: "",
@@ -103,6 +108,7 @@ export function PermitForm() {
       }
 
       alert(action === "submit" ? "Permit submitted for review" : "Permit saved as draft")
+      onDone?.()
     } catch (err) {
       console.error("[v0] Error saving permit:", err)
       alert("Failed to save permit. Please try again.")
@@ -371,7 +377,7 @@ export function PermitForm() {
                 <Save className="w-4 h-4 mr-2" />
                 {isSubmitting ? "Saving..." : "Save as Draft"}
               </Button>
-              <Button variant="ghost" className="w-full">
+              <Button variant="ghost" className="w-full" onClick={onCancel}>
                 Cancel
               </Button>
             </CardContent>

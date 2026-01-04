@@ -10,7 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Search, Plus, Eye, Calendar, MapPin } from "lucide-react"
 import { PermitDetailsDialog } from "./permit-details-dialog"
 
-export function PermitsList() {
+type PermitsListProps = {
+  onNewPermit?: () => void
+}
+
+export function PermitsList({ onNewPermit }: PermitsListProps) {
   const [permits, setPermits] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
@@ -102,7 +106,7 @@ export function PermitsList() {
           <h2 className="text-2xl font-bold">Safe Work Permits</h2>
           <p className="text-muted-foreground">Manage and track all work permits</p>
         </div>
-        <Button>
+        <Button onClick={onNewPermit}>
           <Plus className="w-4 h-4 mr-2" />
           New Permit
         </Button>

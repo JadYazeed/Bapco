@@ -140,11 +140,16 @@ export function EPTWDashboard({ initialView }: EptwDashboardProps) {
   }
 
   if (activeView === "permits") {
-    return <PermitsList />
+    return <PermitsList onNewPermit={() => setActiveView("new-permit")} />
   }
 
   if (activeView === "new-permit") {
-    return <PermitForm />
+    return (
+      <PermitForm
+        onCancel={() => setActiveView("permits")}
+        onDone={() => setActiveView("permits")}
+      />
+    )
   }
 
   return (
