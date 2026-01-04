@@ -71,5 +71,23 @@ model EptwPermit {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
+  attachments      EptwPermitAttachment[]
+
   @@map("eptw_permits")
+}
+
+model EptwPermitAttachment {
+  id           String   @id @default(cuid())
+  permitId     String
+  docType      String
+  fileName     String
+  contentType  String
+  sizeBytes    Int
+  storagePath  String
+  uploadedAt   DateTime @default(now())
+
+  permit       EptwPermit @relation(fields: [permitId], references: [id], onDelete: Cascade)
+
+  @@index([permitId])
+  @@map("eptw_permit_attachments")
 }
