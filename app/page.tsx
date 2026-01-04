@@ -22,6 +22,7 @@ import { CAPADashboard } from "@/components/capa/capa-dashboard"
 import { AuditDashboard } from "@/components/audit/audit-dashboard"
 import { EnvironmentDashboard } from "@/components/environment/environment-dashboard"
 import { RiskDashboard } from "@/components/risk/risk-dashboard"
+import { EptwPlaceholder } from "@/components/eptw/eptw-placeholder"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,13 +56,19 @@ export default function HomePage() {
   const renderModule = () => {
     switch (activeModule) {
       case "eptw":
-      case "eptw-dashboard":
-      case "eptw-permits":
-      case "eptw-jsa-rams":
-      case "eptw-isolation":
-      case "eptw-simops":
-      case "eptw-competency":
         return <EPTWDashboard />
+      case "eptw-dashboard":
+        return <EPTWDashboard initialView="dashboard" />
+      case "eptw-permits":
+        return <EPTWDashboard initialView="permits" />
+      case "eptw-jsa-rams":
+        return <EptwPlaceholder title="JSA/RAMS" description="Job Safety Analysis and Risk Assessment Method Statement" />
+      case "eptw-isolation":
+        return <EptwPlaceholder title="Isolation & LOTO" description="Isolation planning and Lockout/Tagout control" />
+      case "eptw-simops":
+        return <EptwPlaceholder title="SIMOPS" description="Simultaneous operations planning and coordination" />
+      case "eptw-competency":
+        return <EptwPlaceholder title="Competency" description="Competency management for permit roles and approvals" />
       case "bbsm":
         return <BBSMDashboard />
       case "bbsm-observations":

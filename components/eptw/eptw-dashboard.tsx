@@ -10,8 +10,14 @@ import { PermitsList } from "./permits/permits-list"
 import { PermitForm } from "./permits/permit-form"
 import { PermitDetailsDialog } from "./permits/permit-details-dialog"
 
-export function EPTWDashboard() {
-  const [activeView, setActiveView] = useState<"dashboard" | "permits" | "new-permit">("dashboard")
+type EptwView = "dashboard" | "permits" | "new-permit"
+
+type EptwDashboardProps = {
+  initialView?: EptwView
+}
+
+export function EPTWDashboard({ initialView }: EptwDashboardProps) {
+  const [activeView, setActiveView] = useState<EptwView>(initialView ?? "dashboard")
   const [stats, setStats] = useState({
     totalPermits: 0,
     activePermits: 0,
@@ -26,6 +32,10 @@ export function EPTWDashboard() {
   const [loading, setLoading] = useState(true)
   const [detailsPermitId, setDetailsPermitId] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
+
+  useEffect(() => {
+    if (initialView) setActiveView(initialView)
+  }, [initialView])
 
   useEffect(() => {
     if (activeView === "dashboard") {
