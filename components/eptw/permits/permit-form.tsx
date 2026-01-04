@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CalendarIcon, Save, Send } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { toast } from "@/hooks/use-toast"
 
 type PermitFormProps = {
   onCancel?: () => void
@@ -38,27 +39,27 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
 
   const handleSubmit = async (action: "save" | "submit") => {
     if (!formData.permitType?.trim()) {
-      alert("Permit Type is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Permit Type is required" })
       return
     }
     if (!formData.jobPurpose?.trim()) {
-      alert("Job Purpose is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Job Purpose is required" })
       return
     }
     if (!formData.workTitle?.trim()) {
-      alert("Work Title is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Work Title is required" })
       return
     }
     if (!formData.location?.trim()) {
-      alert("Location is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Location is required" })
       return
     }
     if (!startDate) {
-      alert("Planned Start Date is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Planned Start Date is required" })
       return
     }
     if (!endDate) {
-      alert("Planned End Date is required")
+      toast({ variant: "destructive", title: "Missing field", description: "Planned End Date is required" })
       return
     }
 
@@ -103,15 +104,18 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
         } catch {
           // ignore
         }
-        alert(msg)
+        toast({ variant: "destructive", title: "Save failed", description: msg })
         return
       }
 
-      alert(action === "submit" ? "Permit submitted for review" : "Permit saved as draft")
+      toast({
+        title: action === "submit" ? "Submitted" : "Saved",
+        description: action === "submit" ? "Permit submitted for review" : "Permit saved as draft",
+      })
       onDone?.()
     } catch (err) {
       console.error("[v0] Error saving permit:", err)
-      alert("Failed to save permit. Please try again.")
+      toast({ variant: "destructive", title: "Save failed", description: "Failed to save permit. Please try again." })
     } finally {
       setIsSubmitting(false)
     }
