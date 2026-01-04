@@ -76,6 +76,19 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
     setIsSubmitting(true)
 
     try {
+      if (!formData.category?.trim()) {
+        alert("Category is required")
+        return
+      }
+      if (!formData.location?.trim()) {
+        alert("Location is required")
+        return
+      }
+      if (!formData.description?.trim()) {
+        alert("Description is required")
+        return
+      }
+
       const mapObservationType = (type: string): "Safe" | "At-Risk" => {
         if (type === "safe") return "Safe"
         // All other types (at-risk, condition, procedure) map to 'At-Risk'
@@ -114,8 +127,23 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
       })
 
       if (!res.ok) {
-        console.error("[v0] Error saving observation:", await res.text())
-        alert("Failed to save observation. Please try again.")
+        const raw = await res.text()
+        console.error("[v0] Error saving observation:", raw)
+        let msg = "Failed to save observation. Please try again."
+        try {
+          const parsed = JSON.parse(raw)
+          if (parsed?.issues?.length) {
+            const first = parsed.issues[0]
+            const path = Array.isArray(first.path) ? first.path.join(".") : ""
+            msg = `Validation error${path ? ` (${path})` : ""}: ${first.message}`
+          } else if (parsed?.message) {
+            msg = String(parsed.message)
+          }
+        } catch {
+          // ignore
+        }
+
+        alert(msg)
         return
       }
 
@@ -137,7 +165,8 @@ export function ObservationForm({ onClose, editMode = false, observationData, on
         })
 
         if (!actionRes.ok) {
-          console.error("[v0] Error creating action item:", await actionRes.text())
+          const raw = await actionRes.text()
+          console.error("[v0] Error creating action item:", raw)
         }
       }
 
