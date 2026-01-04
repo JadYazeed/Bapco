@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,6 +20,7 @@ type PermitFormProps = {
 }
 
 export function PermitForm({ onCancel, onDone }: PermitFormProps) {
+  const [permitId, setPermitId] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     permitType: "",
     workOrderNumber: "",
@@ -36,8 +37,38 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
   const [startDate, setStartDate] = useState<Date>()
   const [endDate, setEndDate] = useState<Date>()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [attachments, setAttachments] = useState<any[]>([])
+  const [isUploading, setIsUploading] = useState(false)
 
-  const handleSubmit = async (action: "save" | "submit") => {
+  const requiredDocs = useMemo(() => {
+    if (!formData.permitType) return [] as string[]
+    if (formData.permitType === "Hot Work") return ["Hot Work Certificate", "JSA/RAMS", "Gas Test Results"]
+    if (formData.permitType === "Confined Space")
+      return ["Confined Space Certificate", "JSA/RAMS", "Gas Test Results", "Rescue Plan"]
+    if (formData.permitType === "Line Break")
+      return ["Isolation Confirmation Certificate", "JSA/RAMS", "De-pressurization Certificate"]
+    if (formData.permitType === "Cold Work") return ["JSA/RAMS"]
+    return [] as string[]
+  }, [formData.permitType])
+
+  const uploadedDocTypes = useMemo(() => new Set(attachments.map((a) => a.docType)), [attachments])
+  const missingDocs = useMemo(() => requiredDocs.filter((d) => !uploadedDocTypes.has(d)), [requiredDocs, uploadedDocTypes])
+
+  const fetchAttachments = async (id: string) => {
+    const res = await fetch(`/api/eptw/permits/${encodeURIComponent(id)}/attachments`, { method: "GET" })
+    const payload = await res.json().catch(() => null)
+    if (!res.ok || !payload) {
+      console.error("[v0] Failed to load attachments:", payload)
+      return
+    }
+    setAttachments(Array.isArray(payload.data) ? payload.data : [])
+  }
+
+  useEffect(() => {
+    if (permitId) fetchAttachments(permitId)
+  }, [permitId])
+
+  const createPermit = async (action: "save" | "submit") => {
     if (!formData.permitType?.trim()) {
       toast({ variant: "destructive", title: "Missing field", description: "Permit Type is required" })
       return
@@ -108,17 +139,114 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
         return
       }
 
+      const created = await res.json().catch(() => null)
+      if (created?.id) {
+        setPermitId(created.id)
+      }
+
       toast({
-        title: action === "submit" ? "Submitted" : "Saved",
-        description: action === "submit" ? "Permit submitted for review" : "Permit saved as draft",
+        title: action === "submit" ? "Submitted" : "Draft saved",
+        description: action === "submit" ? "Permit submitted for review" : "Permit draft created. Upload documents before submitting.",
       })
-      onDone?.()
     } catch (err) {
       console.error("[v0] Error saving permit:", err)
       toast({ variant: "destructive", title: "Save failed", description: "Failed to save permit. Please try again." })
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const handleSubmitForReview = async () => {
+    if (!permitId) {
+      toast({
+        variant: "destructive",
+        title: "Save draft first",
+        description: "Please save the permit as a draft to generate a permit number before uploading documents.",
+      })
+      return
+    }
+
+    if (missingDocs.length > 0) {
+      toast({
+        variant: "destructive",
+        title: "Missing required documents",
+        description: `Please upload: ${missingDocs.join(", ")}`,
+      })
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const res = await fetch(`/api/eptw/permits/${encodeURIComponent(permitId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "Under Review" }),
+      })
+
+      if (!res.ok) {
+        const raw = await res.text()
+        console.error("[v0] Error submitting permit:", raw)
+        toast({ variant: "destructive", title: "Submit failed", description: "Failed to submit permit. Please try again." })
+        return
+      }
+
+      toast({ title: "Submitted", description: "Permit submitted for review" })
+      onDone?.()
+    } catch (err) {
+      console.error("[v0] Error submitting permit:", err)
+      toast({ variant: "destructive", title: "Submit failed", description: "Failed to submit permit. Please try again." })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleUpload = async (docType: string, file: File) => {
+    if (!permitId) {
+      toast({ variant: "destructive", title: "Save draft first", description: "Save the permit draft before uploading documents." })
+      return
+    }
+
+    setIsUploading(true)
+    try {
+      const fd = new FormData()
+      fd.set("docType", docType)
+      fd.set("file", file)
+
+      const res = await fetch(`/api/eptw/permits/${encodeURIComponent(permitId)}/attachments`, {
+        method: "POST",
+        body: fd,
+      })
+
+      const payload = await res.json().catch(() => null)
+      if (!res.ok) {
+        const msg = payload?.message ? String(payload.message) : "Failed to upload attachment"
+        toast({ variant: "destructive", title: "Upload failed", description: msg })
+        return
+      }
+
+      toast({ title: "Uploaded", description: `${docType} uploaded` })
+      await fetchAttachments(permitId)
+    } catch (err) {
+      console.error("[v0] Upload error:", err)
+      toast({ variant: "destructive", title: "Upload failed", description: "Failed to upload attachment" })
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const handleDeleteAttachment = async (attachmentId: string) => {
+    if (!permitId) return
+    const res = await fetch(`/api/eptw/permits/${encodeURIComponent(permitId)}/attachments/${encodeURIComponent(attachmentId)}`, {
+      method: "DELETE",
+    })
+
+    if (!res.ok) {
+      toast({ variant: "destructive", title: "Delete failed", description: "Failed to delete attachment" })
+      return
+    }
+
+    toast({ title: "Deleted", description: "Attachment removed" })
+    await fetchAttachments(permitId)
   }
 
   return (
@@ -368,14 +496,14 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
               <CardTitle>Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button className="w-full" onClick={() => handleSubmit("submit")} disabled={isSubmitting}>
+              <Button className="w-full" onClick={handleSubmitForReview} disabled={isSubmitting || !permitId || missingDocs.length > 0}>
                 <Send className="w-4 h-4 mr-2" />
                 {isSubmitting ? "Submitting..." : "Submit for Review"}
               </Button>
               <Button
                 variant="outline"
                 className="w-full bg-transparent"
-                onClick={() => handleSubmit("save")}
+                onClick={() => createPermit("save")}
                 disabled={isSubmitting}
               >
                 <Save className="w-4 h-4 mr-2" />
@@ -396,35 +524,73 @@ export function PermitForm({ onCancel, onDone }: PermitFormProps) {
             <CardContent className="space-y-2">
               <div className="text-sm text-muted-foreground">
                 {formData.permitType ? (
-                  <ul className="space-y-1 list-disc list-inside">
-                    {formData.permitType === "Hot Work" && (
-                      <>
-                        <li>Hot Work Certificate</li>
-                        <li>JSA/RAMS</li>
-                        <li>Gas Test Results</li>
-                      </>
+                  <div className="space-y-3">
+                    {!permitId && (
+                      <div className="text-xs">
+                        Save as draft to enable document uploads.
+                      </div>
                     )}
-                    {formData.permitType === "Confined Space" && (
-                      <>
-                        <li>Confined Space Certificate</li>
-                        <li>JSA/RAMS</li>
-                        <li>Gas Test Results</li>
-                        <li>Rescue Plan</li>
-                      </>
+
+                    {missingDocs.length > 0 && permitId && (
+                      <div className="text-xs text-destructive">Missing: {missingDocs.join(", ")}</div>
                     )}
-                    {formData.permitType === "Line Break" && (
-                      <>
-                        <li>Isolation Confirmation Certificate</li>
-                        <li>JSA/RAMS</li>
-                        <li>De-pressurization Certificate</li>
-                      </>
-                    )}
-                    {formData.permitType === "Cold Work" && (
-                      <>
-                        <li>JSA/RAMS</li>
-                      </>
-                    )}
-                  </ul>
+
+                    <div className="space-y-2">
+                      {requiredDocs.map((doc) => {
+                        const uploaded = uploadedDocTypes.has(doc)
+                        const uploadedFiles = attachments.filter((a) => a.docType === doc)
+
+                        return (
+                          <div key={doc} className="rounded-md border p-3">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="font-medium text-foreground">{doc}</div>
+                                <div className="text-xs">{uploaded ? "Uploaded" : "Required"}</div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="file"
+                                  disabled={!permitId || isUploading}
+                                  className="max-w-[220px]"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0]
+                                    if (!f) return
+                                    void handleUpload(doc, f)
+                                    e.target.value = ""
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            {uploadedFiles.length > 0 && (
+                              <div className="mt-3 space-y-2">
+                                {uploadedFiles.map((f: any) => (
+                                  <div key={f.id} className="flex items-center justify-between gap-2">
+                                    <a
+                                      className="text-xs underline truncate"
+                                      href={`/api/eptw/permits/${encodeURIComponent(permitId ?? "")}/attachments/${encodeURIComponent(f.id)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {f.fileName}
+                                    </a>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => void handleDeleteAttachment(f.id)}
+                                      disabled={isSubmitting || isUploading}
+                                    >
+                                      Remove
+                                    </Button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
                 ) : (
                   "Select a permit type to see required documents"
                 )}
