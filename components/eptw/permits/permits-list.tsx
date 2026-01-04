@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Search, Plus, Eye, Edit, Calendar, MapPin } from "lucide-react"
+import { Search, Plus, Eye, Calendar, MapPin } from "lucide-react"
+import { PermitDetailsDialog } from "./permit-details-dialog"
 
 export function PermitsList() {
   const [permits, setPermits] = useState<any[]>([])
@@ -15,6 +16,8 @@ export function PermitsList() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [typeFilter, setTypeFilter] = useState("all")
+  const [detailsPermitId, setDetailsPermitId] = useState<string | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   useEffect(() => {
     fetchPermits()
@@ -85,6 +88,14 @@ export function PermitsList() {
 
   return (
     <div className="space-y-6">
+      <PermitDetailsDialog
+        permitId={detailsPermitId}
+        open={detailsOpen}
+        onOpenChange={(open) => {
+          setDetailsOpen(open)
+          if (!open) setDetailsPermitId(null)
+        }}
+      />
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
@@ -202,11 +213,15 @@ export function PermitsList() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <Button variant="ghost" size="sm">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setDetailsPermitId(permit.id)
+                              setDetailsOpen(true)
+                            }}
+                          >
                             <Eye className="w-4 h-4" />
-                          </Button>
-                          <Button variant="ghost" size="sm">
-                            <Edit className="w-4 h-4" />
                           </Button>
                         </div>
                       </TableCell>

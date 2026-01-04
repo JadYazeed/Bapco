@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FileText, AlertTriangle, Shield, Activity, Clock, Calendar, MapPin } from "lucide-react"
 import { PermitsList } from "./permits/permits-list"
 import { PermitForm } from "./permits/permit-form"
+import { PermitDetailsDialog } from "./permits/permit-details-dialog"
 
 export function EPTWDashboard() {
   const [activeView, setActiveView] = useState<"dashboard" | "permits" | "new-permit">("dashboard")
@@ -23,6 +24,8 @@ export function EPTWDashboard() {
   })
   const [recentPermits, setRecentPermits] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [detailsPermitId, setDetailsPermitId] = useState<string | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
 
   useEffect(() => {
     if (activeView === "dashboard") {
@@ -136,6 +139,14 @@ export function EPTWDashboard() {
 
   return (
     <div className="space-y-6">
+      <PermitDetailsDialog
+        permitId={detailsPermitId}
+        open={detailsOpen}
+        onOpenChange={(open) => {
+          setDetailsOpen(open)
+          if (!open) setDetailsPermitId(null)
+        }}
+      />
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mt-12">
         <div>
@@ -306,7 +317,14 @@ export function EPTWDashboard() {
                           </span>
                         </div>
                       </div>
-                      <Button variant="outline" size="sm">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDetailsPermitId(permit.id)
+                          setDetailsOpen(true)
+                        }}
+                      >
                         View Details
                       </Button>
                     </div>
