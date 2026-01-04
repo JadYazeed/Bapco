@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Search, Plus, Eye, Edit, Calendar, MapPin } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 
 export function PermitsList() {
   const [permits, setPermits] = useState<any[]>([])
@@ -24,22 +23,17 @@ export function PermitsList() {
   const fetchPermits = async () => {
     try {
       setLoading(true)
-      const supabase = createClient()
+      const params = new URLSearchParams()
+      params.set("page", "1")
+      params.set("pageSize", "200")
+      if (statusFilter !== "all") params.set("status", statusFilter)
+      if (typeFilter !== "all") params.set("permitType", typeFilter)
 
-      let query = supabase.from("eptw_permits").select("*").order("created_at", { ascending: false })
+      const res = await fetch(`/api/eptw/permits?${params.toString()}`)
+      const payload = await res.json().catch(() => null)
+      if (!res.ok || !payload) throw new Error(payload?.message || "Failed to load permits")
 
-      if (statusFilter !== "all") {
-        query = query.eq("status", statusFilter)
-      }
-
-      if (typeFilter !== "all") {
-        query = query.eq("permit_type", typeFilter)
-      }
-
-      const { data, error } = await query
-
-      if (error) throw error
-      setPermits(data || [])
+      setPermits(Array.isArray(payload.data) ? payload.data : [])
     } catch (error) {
       console.error("[v0] Error fetching permits:", error)
     } finally {
@@ -50,8 +44,8 @@ export function PermitsList() {
   const filteredPermits = permits.filter((permit) => {
     const searchLower = searchTerm.toLowerCase()
     return (
-      permit.permit_number.toLowerCase().includes(searchLower) ||
-      permit.work_title.toLowerCase().includes(searchLower) ||
+      permit.permitNumber.toLowerCase().includes(searchLower) ||
+      permit.workTitle.toLowerCase().includes(searchLower) ||
       permit.location.toLowerCase().includes(searchLower)
     )
   })
@@ -183,11 +177,11 @@ export function PermitsList() {
                 <TableBody>
                   {filteredPermits.map((permit) => (
                     <TableRow key={permit.id}>
-                      <TableCell className="font-medium">{permit.permit_number}</TableCell>
+                      <TableCell className="font-medium">{permit.permitNumber}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{permit.permit_type}</Badge>
+                        <Badge variant="outline">{permit.permitType}</Badge>
                       </TableCell>
-                      <TableCell className="max-w-xs truncate">{permit.work_title}</TableCell>
+                      <TableCell className="max-w-xs truncate">{permit.workTitle}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm">
                           <MapPin className="w-3 h-3" />
@@ -198,12 +192,12 @@ export function PermitsList() {
                         <Badge variant={getStatusBadgeColor(permit.status)}>{permit.status}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={getRiskBadgeColor(permit.risk_level)}>{permit.risk_level || "N/A"}</Badge>
+                        <Badge variant={getRiskBadgeColor(permit.riskLevel)}>{permit.riskLevel || "N/A"}</Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm">
                           <Calendar className="w-3 h-3" />
-                          {new Date(permit.planned_start_date).toLocaleDateString()}
+                          {new Date(permit.plannedStartDate).toLocaleDateString()}
                         </div>
                       </TableCell>
                       <TableCell>

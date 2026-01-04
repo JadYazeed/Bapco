@@ -49,3 +49,27 @@ model BbsmActionItem {
   @@index([observationId])
   @@map("bbsm_action_items")
 }
+
+model EptwPermit {
+  id               String   @id @default(cuid())
+  permitNumber     String   @unique
+  permitType       String
+  workOrderNumber  String
+  jobPurpose       String
+  workTitle        String
+  workDescription  String
+  location         String
+  plantArea        String
+  equipmentTag     String
+  plannedStartDate String
+  plannedEndDate   String
+  durationHours    Int?
+  shift            String
+  priority         String
+  status           String
+  riskLevel        String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("eptw_permits")
+}

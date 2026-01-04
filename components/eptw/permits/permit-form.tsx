@@ -29,10 +29,86 @@ export function PermitForm() {
   })
   const [startDate, setStartDate] = useState<Date>()
   const [endDate, setEndDate] = useState<Date>()
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (action: "save" | "submit") => {
-    console.log("[v0] Form submitted:", action, formData)
-    // Handle form submission
+  const handleSubmit = async (action: "save" | "submit") => {
+    if (!formData.permitType?.trim()) {
+      alert("Permit Type is required")
+      return
+    }
+    if (!formData.jobPurpose?.trim()) {
+      alert("Job Purpose is required")
+      return
+    }
+    if (!formData.workTitle?.trim()) {
+      alert("Work Title is required")
+      return
+    }
+    if (!formData.location?.trim()) {
+      alert("Location is required")
+      return
+    }
+    if (!startDate) {
+      alert("Planned Start Date is required")
+      return
+    }
+    if (!endDate) {
+      alert("Planned End Date is required")
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const res = await fetch("/api/eptw/permits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          permitType: formData.permitType,
+          workOrderNumber: formData.workOrderNumber,
+          jobPurpose: formData.jobPurpose,
+          workTitle: formData.workTitle,
+          workDescription: formData.workDescription,
+          location: formData.location,
+          plantArea: formData.plantArea,
+          equipmentTag: formData.equipmentTag,
+          plannedStartDate: startDate.toISOString(),
+          plannedEndDate: endDate.toISOString(),
+          durationHours: formData.duration ? Number(formData.duration) : null,
+          shift: formData.shift,
+          priority: formData.priority,
+          status: action === "save" ? "Draft" : "Under Review",
+          riskLevel: "Low",
+        }),
+      })
+
+      if (!res.ok) {
+        const raw = await res.text()
+        console.error("[v0] Error saving permit:", raw)
+        let msg = "Failed to save permit. Please try again."
+        try {
+          const parsed = JSON.parse(raw)
+          if (parsed?.issues?.length) {
+            const first = parsed.issues[0]
+            const path = Array.isArray(first.path) ? first.path.join(".") : ""
+            msg = `Validation error${path ? ` (${path})` : ""}: ${first.message}`
+          } else if (parsed?.message) {
+            msg = String(parsed.message)
+          }
+        } catch {
+          // ignore
+        }
+        alert(msg)
+        return
+      }
+
+      alert(action === "submit" ? "Permit submitted for review" : "Permit saved as draft")
+    } catch (err) {
+      console.error("[v0] Error saving permit:", err)
+      alert("Failed to save permit. Please try again.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -282,13 +358,18 @@ export function PermitForm() {
               <CardTitle>Actions</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Button className="w-full" onClick={() => handleSubmit("submit")}>
+              <Button className="w-full" onClick={() => handleSubmit("submit")} disabled={isSubmitting}>
                 <Send className="w-4 h-4 mr-2" />
-                Submit for Review
+                {isSubmitting ? "Submitting..." : "Submit for Review"}
               </Button>
-              <Button variant="outline" className="w-full bg-transparent" onClick={() => handleSubmit("save")}>
+              <Button
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={() => handleSubmit("save")}
+                disabled={isSubmitting}
+              >
                 <Save className="w-4 h-4 mr-2" />
-                Save as Draft
+                {isSubmitting ? "Saving..." : "Save as Draft"}
               </Button>
               <Button variant="ghost" className="w-full">
                 Cancel

@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FileText, AlertTriangle, Shield, Activity, Clock, Calendar, MapPin } from "lucide-react"
-import { createClient } from "@/lib/supabase/client"
 import { PermitsList } from "./permits/permits-list"
 import { PermitForm } from "./permits/permit-form"
 
@@ -33,45 +32,25 @@ export function EPTWDashboard() {
 
   const fetchDashboardData = async () => {
     try {
-      const supabase = createClient()
+      const res = await fetch("/api/eptw/permits?page=1&pageSize=5")
+      const payload = await res.json().catch(() => null)
 
-      // Fetch permit counts
-      const { count: total } = await supabase.from("eptw_permits").select("*", { count: "exact", head: true })
+      if (!res.ok || !payload) {
+        console.error("[v0] Error fetching EPTW dashboard data:", payload)
+        setLoading(false)
+        return
+      }
 
-      const { count: active } = await supabase
-        .from("eptw_permits")
-        .select("*", { count: "exact", head: true })
-        .in("status", ["Issued", "In Progress"])
-
-      const { count: pending } = await supabase
-        .from("eptw_permits")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "Under Review")
-
-      const { count: highRisk } = await supabase
-        .from("eptw_permits")
-        .select("*", { count: "exact", head: true })
-        .eq("risk_level", "High")
-
-      const { count: isolations } = await supabase
-        .from("eptw_isolation_plans")
-        .select("*", { count: "exact", head: true })
-        .eq("status", "Active")
-
-      // Fetch recent permits
-      const { data: permits } = await supabase
-        .from("eptw_permits")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(5)
+      const permits = Array.isArray(payload.data) ? payload.data : []
+      const statsFromApi = payload.stats ?? {}
 
       setStats({
-        totalPermits: total || 0,
-        activePermits: active || 0,
-        pendingApproval: pending || 0,
+        totalPermits: statsFromApi.total || 0,
+        activePermits: statsFromApi.active || 0,
+        pendingApproval: statsFromApi.pendingApproval || 0,
         completedToday: 3,
-        highRiskPermits: highRisk || 0,
-        isolationsActive: isolations || 0,
+        highRiskPermits: statsFromApi.highRisk || 0,
+        isolationsActive: 0,
         gasTestsDue: 2,
         expiringSoon: 4,
       })
@@ -307,15 +286,15 @@ export function EPTWDashboard() {
                     >
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="font-medium">{permit.permit_number}</span>
+                          <span className="font-medium">{permit.permitNumber}</span>
                           <Badge variant={getStatusBadgeColor(permit.status)}>{permit.status}</Badge>
-                          <Badge variant={getRiskBadgeColor(permit.risk_level)}>{permit.risk_level}</Badge>
+                          <Badge variant={getRiskBadgeColor(permit.riskLevel)}>{permit.riskLevel}</Badge>
                         </div>
-                        <h4 className="font-medium text-sm mb-1">{permit.work_title}</h4>
+                        <h4 className="font-medium text-sm mb-1">{permit.workTitle}</h4>
                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <FileText className="w-3 h-3" />
-                            {permit.permit_type}
+                            {permit.permitType}
                           </span>
                           <span className="flex items-center gap-1">
                             <MapPin className="w-3 h-3" />
@@ -323,7 +302,7 @@ export function EPTWDashboard() {
                           </span>
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
-                            {new Date(permit.planned_start_date).toLocaleDateString()}
+                            {new Date(permit.plannedStartDate).toLocaleDateString()}
                           </span>
                         </div>
                       </div>
